@@ -1,25 +1,76 @@
+# .github/workflows/deploy.yml
+# Builds santa-vibes on GitHub's runner and ships only the finished app to the VPS.
+# The server never runs `npm ci` or `next build`.
+
 name: Deploy to VPS
 
 on:
   push:
     branches: [main]
+  workflow_dispatch: # lets you re-run a deploy from the Actions tab
+
+concurrency: deploy-production # never run two deploys at once
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # same OS as the droplet, so Prisma's engine matches
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: |
-            set -e
-            cd /var/www/santa-vibes
-            git pull origin main
-            pm2 stop santa-vibes || true
-            npm ci
-            npx prisma migrate deploy
-            npm run build
-            pm2 restart santa-vibes --update-env || pm2 start npm --name santa-vibes --cwd /var/www/santa-vibes -- start
+          node-version: 22 # keep in sync with `node -v` on the server
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+          # NEXT_PUBLIC_* values are baked into the browser bundle at build time
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+
+      - name: Assemble release
+        run: |
+          cp -r public .next/standalone/
+          cp -r .next/static .next/standalone/.next/
+          cp -r prisma package.json .next/standalone/
+          if [ -f prisma.config.ts ]; then cp prisma.config.ts .next/standalone/; fi
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Upload release
+        # --delete removes files from old releases; .env is excluded, so it is never touched
+        run: |
+          rsync -az --delete --exclude '.env' \
+            .next/standalone/ \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/santa-vibes/"
+
+      - name: Migrate database and restart app
+        run: |
+          ssh "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' <<'EOF'
+          set -euo pipefail
+          cd /var/www/santa-vibes
+
+          # Load DATABASE_URL etc. for Prisma and for pm2 --update-env
+          set -a; . ./.env; set +a
+
+          # Run migrations with the same Prisma version the app was built with
+          PRISMA_VERSION=$(node -p "const p=require('./package.json'); (p.devDependencies||{}).prisma || (p.dependencies||{}).prisma")
+          npx --yes "prisma@${PRISMA_VERSION}" migrate deploy
+
+          # Restart, or start the first time
+          pm2 restart santa-vibes --update-env \
+            || HOSTNAME=127.0.0.1 PORT=3000 pm2 start server.js --name santa-vibes --node-args="--env-file=.env"
+          pm2 save
+          EOF

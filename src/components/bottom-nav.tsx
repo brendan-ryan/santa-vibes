@@ -37,6 +37,15 @@ function PersonIcon({ active }: { active: boolean }) {
   );
 }
 
+function ListsIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
+      <rect x="3" y="3" width="16" height="16" rx="2" stroke="currentColor" strokeWidth={active ? "2" : "1.6"} fill={active ? "currentColor" : "none"} fillOpacity={active ? "0.15" : "0"} />
+      <path d="M7 8h8M7 11h8M7 14h5" stroke="currentColor" strokeWidth={active ? "2" : "1.6"} strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function ChatIcon({ active }: { active: boolean }) {
   return (
     <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
@@ -56,6 +65,7 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Home", Icon: HomeIcon },
   { href: "/wishlist", label: "Wishlist", Icon: GiftIcon },
   { href: "/partner", label: "Recipient", Icon: PersonIcon },
+  { href: "/lists", label: "All Lists", Icon: ListsIcon },
   { href: "/messages", label: "Messages", Icon: ChatIcon },
 ];
 

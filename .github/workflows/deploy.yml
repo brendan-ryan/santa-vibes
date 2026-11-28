@@ -50,9 +50,10 @@ jobs:
           printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
       - name: Upload release
-        # --delete removes files from old releases; .env is excluded, so it is never touched
+        # --delete removes files from old releases; excluded paths are never touched
+        # (.env holds secrets, /uploads/ holds user-uploaded wishlist images)
         run: |
-          rsync -az --delete --exclude '.env' \
+          rsync -az --delete --exclude '.env' --exclude '/uploads/' \
             .next/standalone/ \
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/santa-vibes/"
 

@@ -133,8 +133,8 @@ export default function WishlistView({ items }: { items: WishlistItem[] }) {
                       src={item.imageUrl}
                       alt={item.title}
                       width={400}
-                      height={160}
-                      className="w-full h-40 object-cover"
+                      height={192}
+                      className="w-full h-48 object-contain bg-white"
                       unoptimized
                     />
                   </div>

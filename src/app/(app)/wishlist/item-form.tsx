@@ -122,8 +122,8 @@ export default function ItemForm({ item, onClose }: Props) {
                     src={imageUrl}
                     alt="Preview"
                     width={400}
-                    height={160}
-                    className="w-full h-40 object-cover"
+                    height={192}
+                    className="w-full h-48 object-contain bg-white"
                     unoptimized
                   />
                   <button

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { randomUUID } from "crypto";
+import { UPLOAD_DIR } from "@/lib/uploads";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -26,10 +27,8 @@ export async function POST(req: NextRequest) {
 
   const ext = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
   const filename = `${randomUUID()}.${ext}`;
-  const uploadDir = join(process.cwd(), "public", "uploads");
-
-  await mkdir(uploadDir, { recursive: true });
-  await writeFile(join(uploadDir, filename), Buffer.from(await file.arrayBuffer()));
+  await mkdir(UPLOAD_DIR, { recursive: true });
+  await writeFile(join(/*turbopackIgnore: true*/ UPLOAD_DIR, filename), Buffer.from(await file.arrayBuffer()));
 
   return NextResponse.json({ url: `/uploads/${filename}` });
 }

@@ -31,8 +31,7 @@ prisma.config.ts
 *.pem
 
 # user uploads
-/public/uploads/*
-!/public/uploads/.gitkeep
+/uploads/
 illegal_pairs.md
 
 # debug
